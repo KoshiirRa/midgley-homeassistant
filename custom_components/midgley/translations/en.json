@@ -11,16 +11,29 @@
           "longitude": "Longitude (if GPS mode selected)",
           "locale": "Predefined Market Hub (if manual mode selected)",
           "gateway_tier": "API Gateway Tier",
-          "base_url": "Custom Gateway Base URL",
+          "base_url": "Gateway Base URL (custom tier, or to override the Dev VM default)",
+          "feed_type": "Custom gateway type (custom tier only)",
+          "api_key": "API key (optional; dynamic gateways only, sent as X-API-Key)",
           "tank_capacity": "Vehicle Tank Capacity (Gallons)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Midgley API key rejected",
+        "description": "The Midgley gateway rejected the API key (HTTP 401/403). Enter a valid key.",
+        "data": {
+          "api_key": "API key"
         }
       }
     },
     "error": {
-      "empty_url": "Custom URL cannot be blank."
+      "empty_url": "Custom URL cannot be blank.",
+      "invalid_auth": "The gateway rejected the API key (HTTP 401/403). Check the key and try again.",
+      "cannot_connect": "Could not reach the Midgley gateway at this URL."
     },
     "abort": {
-      "already_configured": "This location is already configured in Home Assistant."
+      "already_configured": "This location is already configured in Home Assistant.",
+      "reauth_successful": "The API key was updated.",
+      "reauth_failed": "The config entry to re-authenticate no longer exists."
     }
   },
   "options": {
@@ -28,7 +41,8 @@
       "init": {
         "title": "Midgley Settings",
         "data": {
-          "tank_capacity": "Vehicle Tank Capacity (Gallons)"
+          "tank_capacity": "Vehicle Tank Capacity (Gallons)",
+          "api_key": "API key (dynamic gateways only, sent as X-API-Key)"
         }
       }
     }

@@ -1,7 +1,10 @@
+const midgleyEscape = (value) =>
+  String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
 class MidgleyGasCard extends HTMLElement {
   setConfig(config) {
     if (!config.entity_current) {
-      throw new Error("Please specify entity_current (e.g. sensor.midgley_current_retail_gas_price)");
+      throw new Error("Please specify entity_current (the Current Retail Gas Price sensor of your Midgley device)");
     }
     this.config = config;
   }
@@ -25,6 +28,17 @@ class MidgleyGasCard extends HTMLElement {
       ? parseFloat(forecastEntity.state).toFixed(2)
       : null;
     const action = actionEntity ? actionEntity.state : "NEUTRAL";
+
+    // Driver summary lives on the Fill-Up Recommendation sensor; data status on every sensor.
+    const attrs = (entity) => (entity && entity.attributes) || {};
+    const driverSummary = attrs(actionEntity).driver_summary || attrs(forecastEntity).driver_summary || "";
+    const dataStatus = attrs(currentEntity).data_source_status || attrs(actionEntity).data_source_status;
+    let warningText = "";
+    if (dataStatus === "stale") {
+      warningText = "⚠️ Showing stale data: the latest Midgley feed could not be fetched or is out of date.";
+    } else if (dataStatus === "fallback") {
+      warningText = "⚠️ Fallback data: no feed is published for your hub, so national or coarser data is shown.";
+    }
 
     let badgeColor = "#4caf50";
     let badgeText = "STABLE / HOLD";
@@ -58,12 +72,20 @@ class MidgleyGasCard extends HTMLElement {
             <div style="font-size: 1.5rem; font-weight: 600; color: var(--primary-text-color);">$${forecastPrice} <span style="font-size: 0.9rem; font-weight: normal;">/gal</span></div>
           </div>` : ''}
         </div>
+        ${driverSummary ? `
+        <div style="margin-top: 12px; font-size: 0.85rem; color: var(--secondary-text-color);">
+          ${midgleyEscape(driverSummary)}
+        </div>` : ''}
+        ${warningText ? `
+        <div style="margin-top: 10px; padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; background-color: rgba(255, 152, 0, 0.15); color: var(--primary-text-color);">
+          ${warningText}
+        </div>` : ''}
       </ha-card>
     `;
   }
 
   getCardSize() {
-    return 2;
+    return 3;
   }
 }
 

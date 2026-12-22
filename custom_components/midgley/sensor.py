@@ -9,12 +9,13 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, CONF_LOCALE
+from .const import DOMAIN, CONF_LOCALE, DATA_STATUS_OPTIONS, VERSION
 from .coordinator import MidgleyDataUpdateCoordinator
 
 SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
@@ -72,7 +73,17 @@ SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.MONETARY,
         icon="mdi:arrow-up-bold",
     ),
+    SensorEntityDescription(
+        key="data_source",
+        name="Data Source",
+        device_class=SensorDeviceClass.ENUM,
+        options=DATA_STATUS_OPTIONS,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:database-check",
+    ),
 )
+
+ADVISOR_KEYS = ("action", "potential_savings")
 
 
 async def async_setup_entry(
@@ -118,7 +129,7 @@ class MidgleySensor(CoordinatorEntity[MidgleyDataUpdateCoordinator], SensorEntit
             name=f"Midgley Fuel Intelligence ({disp_name})",
             manufacturer="Midgley Forecasting Engine",
             model=self.coordinator.data.get("model_version", "v1.6 Ipatieff"),
-            sw_version="0.2.0",
+            sw_version=VERSION,
         )
 
     @property
@@ -129,18 +140,32 @@ class MidgleySensor(CoordinatorEntity[MidgleyDataUpdateCoordinator], SensorEntit
     @property
     def extra_state_attributes(self) -> Dict[str, Any]:
         """Return extra state attributes."""
+        data = self.coordinator.data
+        key = self.entity_description.key
         attrs: Dict[str, Any] = {
             "locale": self._locale,
-            "target_date": self.coordinator.data.get("target_date"),
-            "model_version": self.coordinator.data.get("model_version"),
-            "resolved_location": self.coordinator.data.get("resolved_meta"),
+            "target_date": data.get("target_date"),
+            "model_version": data.get("model_version"),
+            "resolved_location": data.get("resolved_meta"),
+            "data_source_status": data.get("data_source"),
         }
-        if self.entity_description.key == "predicted_price_5d":
-            attrs["day_1_price"] = self.coordinator.data.get("day_1_price")
-            attrs["day_2_price"] = self.coordinator.data.get("day_2_price")
-            attrs["day_3_price"] = self.coordinator.data.get("day_3_price")
-            attrs["day_4_price"] = self.coordinator.data.get("day_4_price")
-            attrs["day_5_price"] = self.coordinator.data.get("day_5_price")
-        elif self.entity_description.key == "action":
-            attrs["key_drivers"] = self.coordinator.data.get("key_drivers")
+        if key == "current_price":
+            attrs.update(data.get("provenance") or {})
+        elif key == "predicted_price_5d":
+            for day in range(1, 6):
+                attrs[f"day_{day}_price"] = data.get(f"day_{day}_price")
+            attrs.update(data.get("model_confidence") or {})
+        elif key in ("lower_95ci", "upper_95ci"):
+            attrs.update(data.get("model_confidence") or {})
+        elif key == "data_source":
+            attrs.update(data.get("source_info") or {})
+            attrs.update(data.get("provenance") or {})
+        if key in ADVISOR_KEYS:
+            attrs["optimal_fill_day"] = data.get("optimal_fill_day")
+            attrs["optimal_fill_price"] = data.get("optimal_fill_price")
+            attrs["savings_per_gallon"] = data.get("savings_per_gallon")
+            attrs["cost_of_waiting"] = data.get("cost_of_waiting")
+        if key == "action":
+            attrs["driver_summary"] = data.get("driver_summary")
+            attrs["key_drivers"] = data.get("key_drivers")
         return attrs

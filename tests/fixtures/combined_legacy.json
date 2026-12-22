@@ -1,0 +1,26 @@
+{
+  "status": "success",
+  "locale": {
+    "code": "tulsa",
+    "region_id": "Tulsa_OK",
+    "name": "Tulsa Metro Area, OK"
+  },
+  "live_lookup": {
+    "current_price_per_gal": 2.899,
+    "source": "AAA Metro Daily CSV (Tulsa, OK)"
+  },
+  "forecast": {
+    "model_version": "v1.5",
+    "target_date": "2026-06-05",
+    "predicted_price_per_gal": 2.95,
+    "expected_change_dollars": 0.051,
+    "expected_change_percent": 1.76,
+    "projected_direction": "UP",
+    "prediction_lower_95ci": 2.7,
+    "prediction_upper_95ci": 3.2
+  },
+  "key_drivers": [
+    "Refinery maintenance season",
+    "Rising NYMEX RBOB futures"
+  ]
+}

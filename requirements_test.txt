@@ -1,0 +1,5 @@
+# Home Assistant 2026.10.4 test harness
+pytest-homeassistant-custom-component==0.13.375
+# Pin to Home Assistant's own version: the test plugin patches habluetooth APIs
+# that newer releases removed.
+habluetooth==7.1.2
