@@ -13,7 +13,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, CONF_LOCALE
+from .const import DOMAIN, CONF_LOCALE, CONF_UNIQUE_ID_LOCALE, VERSION
 from .coordinator import MidgleyDataUpdateCoordinator
 
 
@@ -24,7 +24,9 @@ async def async_setup_entry(
 ) -> None:
     """Set up Midgley binary sensor entities."""
     coordinator: MidgleyDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
-    locale = entry.data[CONF_LOCALE]
+    # Entries migrated from a retired locale (greenville -> charlotte) keep the
+    # locale their unique_id was built from, so the entity keeps its ID and history.
+    locale = entry.data.get(CONF_UNIQUE_ID_LOCALE) or entry.data[CONF_LOCALE]
 
     async_add_entities([MidgleyFillAlertBinarySensor(coordinator, entry, locale)])
 
@@ -32,7 +34,11 @@ async def async_setup_entry(
 class MidgleyFillAlertBinarySensor(
     CoordinatorEntity[MidgleyDataUpdateCoordinator], BinarySensorEntity
 ):
-    """Binary sensor indicating whether a price surge necessitates filling up now."""
+    """Binary sensor that is on when the advisor's action is FILL_UP_NOW.
+
+    That is: today is the cheapest day in the 5-day forecast and waiting would
+    cost at least the advisor threshold on a full tank (midgley#91 logic).
+    """
 
     def __init__(
         self,
@@ -56,18 +62,22 @@ class MidgleyFillAlertBinarySensor(
     def device_info(self) -> DeviceInfo:
         """Return device information."""
         locale_info = self.coordinator.data.get("locale", {})
-        locale_name = locale_info.get("name", self._locale.capitalize())
+        # When the national feed stands in for an unpublished hub, name the
+        # device after the hub that was asked for, not after "national".
+        locale_name = self.coordinator.data.get("hub_name") or locale_info.get(
+            "name", self._locale.capitalize()
+        )
         return DeviceInfo(
             identifiers={(DOMAIN, self._locale)},
             name=f"Midgley Fuel Intelligence ({locale_name})",
             manufacturer="Midgley Forecasting Engine",
             model=self.coordinator.data.get("model_version", "v1.6 Ipatieff"),
-            sw_version="0.1.0",
+            sw_version=VERSION,
         )
 
     @property
     def is_on(self) -> bool:
-        """Return true if price surge warrants filling up now."""
+        """Return true when the fill-up action is FILL_UP_NOW."""
         return bool(self.coordinator.data.get("should_fill", False))
 
     @property
@@ -79,4 +89,8 @@ class MidgleyFillAlertBinarySensor(
             "expected_change_percent": self.coordinator.data.get("expected_pct"),
             "projected_direction": self.coordinator.data.get("direction"),
             "potential_savings": self.coordinator.data.get("potential_savings"),
+            "optimal_fill_day": self.coordinator.data.get("optimal_fill_day"),
+            "optimal_fill_price": self.coordinator.data.get("optimal_fill_price"),
+            "cost_of_waiting": self.coordinator.data.get("cost_of_waiting"),
+            "data_source_status": self.coordinator.data.get("data_source"),
         }
